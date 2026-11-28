@@ -1,4 +1,6 @@
 
+from services.amharic_bible import get_amharic_chapter
+import xml.etree.ElementTree as ET
 import logging
 import os
 from urllib.parse import quote
@@ -161,6 +163,20 @@ def testament_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+def amharic_testament_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "📜 ብሉይ ኪዳን",
+                callback_data="am:ot",
+            ),
+            InlineKeyboardButton(
+                "✝️ አዲስ ኪዳን",
+                callback_data="am:nt",
+            ),
+        ],
+    ])
+
 def get_books_keyboard(
     testament: str,
     page: int = 0,
@@ -279,6 +295,132 @@ def get_chapters_keyboard(
 
     return InlineKeyboardMarkup(keyboard)
 
+def get_amharic_books_keyboard(
+    testament: str,
+    page: int = 0,
+) -> InlineKeyboardMarkup:
+    books = list(TESTAMENTS[testament].keys())
+
+    start = page * BOOKS_PER_PAGE
+    page_books = books[start:start + BOOKS_PER_PAGE]
+
+    keyboard = []
+
+    for index in range(0, len(page_books), 2):
+        row = []
+
+        for offset in range(2):
+            position = index + offset
+
+            if position < len(page_books):
+                book_index = start + position
+
+                row.append(
+                    InlineKeyboardButton(
+                        page_books[position],
+                        callback_data=(
+                            f"am:book:{testament}:{book_index}"
+                        ),
+                    )
+                )
+
+        keyboard.append(row)
+
+    navigation = []
+
+    if page > 0:
+        navigation.append(
+            InlineKeyboardButton(
+                "⬅️ Previous",
+                callback_data=f"am:books:{testament}:{page - 1}",
+            )
+        )
+
+    if start + BOOKS_PER_PAGE < len(books):
+        navigation.append(
+            InlineKeyboardButton(
+                "Next ➡️",
+                callback_data=f"am:books:{testament}:{page + 1}",
+            )
+        )
+
+    if navigation:
+        keyboard.append(navigation)
+
+    keyboard.append([
+        InlineKeyboardButton(
+            "⬅️ Back",
+            callback_data="am:back",
+        )
+    ])
+
+    return InlineKeyboardMarkup(keyboard)
+
+
+def get_amharic_chapters_keyboard(
+    testament: str,
+    book_index: int,
+    page: int = 0,
+) -> InlineKeyboardMarkup:
+    book = list(TESTAMENTS[testament].keys())[book_index]
+    chapter_count = TESTAMENTS[testament][book]
+
+    start = page * CHAPTERS_PER_PAGE + 1
+    end = min(start + CHAPTERS_PER_PAGE, chapter_count + 1)
+
+    keyboard = []
+    row = []
+
+    for chapter in range(start, end):
+        row.append(
+            InlineKeyboardButton(
+                str(chapter),
+                callback_data=(
+                    f"am:read:{testament}:{book_index}:{chapter}"
+                ),
+            )
+        )
+
+        if len(row) == 5:
+            keyboard.append(row)
+            row = []
+
+    if row:
+        keyboard.append(row)
+
+    navigation = []
+
+    if page > 0:
+        navigation.append(
+            InlineKeyboardButton(
+                "⬅️ Previous",
+                callback_data=(
+                    f"am:chapters:{testament}:{book_index}:{page - 1}"
+                ),
+            )
+        )
+
+    if end <= chapter_count:
+        navigation.append(
+            InlineKeyboardButton(
+                "Next ➡️",
+                callback_data=(
+                    f"am:chapters:{testament}:{book_index}:{page + 1}"
+                ),
+            )
+        )
+
+    if navigation:
+        keyboard.append(navigation)
+
+    keyboard.append([
+        InlineKeyboardButton(
+            "⬅️ Back to Books",
+            callback_data=f"am:books:{testament}:0",
+        )
+    ])
+
+    return InlineKeyboardMarkup(keyboard)
 
 async def start(
     update: Update,
@@ -391,6 +533,61 @@ async def read_kjv(
         )
 
 
+async def read_amharic_chapter(
+    message: Message,
+    testament: str,
+    book_index: int,
+    chapter_number: int,
+) -> None:
+    book = list(TESTAMENTS[testament].keys())[book_index]
+
+    try:
+        verses = get_amharic_chapter(
+            testament,
+            book_index,
+            chapter_number,
+        )
+
+        await message.reply_text(
+            f"📖 {book} {chapter_number}\n"
+            "መጽሐፍ ቅዱስ — አማርኛ"
+        )
+
+        chapter_text = ""
+
+        for verse_number, verse_text in verses:
+            line = f"{verse_number}. {verse_text}\n\n"
+
+            if len(chapter_text) + len(line) > 3500:
+                await message.reply_text(chapter_text)
+                chapter_text = ""
+
+            chapter_text += line
+
+        if chapter_text:
+            await message.reply_text(
+                chapter_text,
+                reply_markup=InlineKeyboardMarkup([
+                    [
+                        InlineKeyboardButton(
+                            "⬅️ ወደ ምዕራፎች",
+                            callback_data=(
+                                f"am:chapters:{testament}:{book_index}:0"
+                            ),
+                        )
+                    ]
+                ]),
+            )
+
+    except (FileNotFoundError, ET.ParseError, OSError, ValueError):
+        logger.exception("Could not read Amharic Bible chapter.")
+
+        await message.reply_text(
+            "የመጽሐፍ ቅዱስ ምዕራፉን ማግኘት አልተቻለም። "
+            "እባክዎ እንደገና ይሞክሩ።"
+        )
+
+
 async def handle_callback(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -403,6 +600,91 @@ async def handle_callback(
     await query.answer()
 
     data = query.data
+
+
+    # AMHARIC BIBLE NAVIGATION
+
+    if data in ("am:ot", "am:nt"):
+        testament = "old" if data == "am:ot" else "new"
+
+        title = (
+            "📜 ብሉይ ኪዳን"
+            if testament == "old"
+            else "✝️ አዲስ ኪዳን"
+        )
+
+        await query.edit_message_text(
+            f"{title}\n\nChoose a book:",
+            reply_markup=get_amharic_books_keyboard(testament),
+        )
+        return
+
+    if data.startswith("am:books:"):
+        _, _, testament, page_text = data.split(":")
+        page = int(page_text)
+
+        await query.edit_message_text(
+            "📖 Select a Bible book:",
+            reply_markup=get_amharic_books_keyboard(
+                testament,
+                page,
+            ),
+        )
+        return
+
+    if data.startswith("am:book:"):
+        _, _, testament, index_text = data.split(":")
+        book_index = int(index_text)
+
+        book = list(TESTAMENTS[testament].keys())[book_index]
+        chapter_count = TESTAMENTS[testament][book]
+
+        await query.edit_message_text(
+            f"📖 {book}\n\n"
+            f"ምዕራፎች: {chapter_count}\n"
+            "Choose a chapter:",
+            reply_markup=get_amharic_chapters_keyboard(
+                testament,
+                book_index,
+            ),
+        )
+        return
+
+    if data.startswith("am:chapters:"):
+        _, _, testament, index_text, page_text = data.split(":")
+        book_index = int(index_text)
+        page = int(page_text)
+
+        book = list(TESTAMENTS[testament].keys())[book_index]
+
+        await query.edit_message_text(
+            f"📖 {book}\n\nChoose a chapter:",
+            reply_markup=get_amharic_chapters_keyboard(
+                testament,
+                book_index,
+                page,
+            ),
+        )
+        return
+
+    if data.startswith("am:read:"):
+        _, _, testament, index_text, chapter_text = data.split(":")
+
+        await read_amharic_chapter(
+            query.message,
+            testament,
+            int(index_text),
+            int(chapter_text),
+        )
+        return
+
+    if data == "am:back":
+        await query.edit_message_text(
+            "🇪🇹 የአማርኛ መጽሐፍ ቅዱስ\n\n"
+            "የትኛውን ኪዳን ማንበብ ይፈልጋሉ?",
+            reply_markup=amharic_testament_keyboard(),
+        )
+        return
 
     if data == "testament:old" or data == "testament:new":
         testament = data.split(":")[1]
@@ -497,6 +779,7 @@ async def handle_callback(
         )
 
 
+
 async def help_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -543,10 +826,14 @@ async def handle_menu(
         return
 
     if message == "🇪🇹 Amharic":
-        await update.message.reply_text(
-            "🇪🇹 The Amharic Bible is currently being integrated."
-        )
-        return
+        context.user_data.pop("awaiting_reference", None)
+
+    await update.message.reply_text(
+        "🇪🇹 የአማርኛ መጽሐፍ ቅዱስ\n\n"
+        "የትኛውን ኪዳን ማንበብ ይፈልጋሉ?",
+        reply_markup=amharic_testament_keyboard(),
+    )
+    return
 
     if message == "🔎 Bible Search":
         await update.message.reply_text(
