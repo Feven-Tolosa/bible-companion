@@ -1,5 +1,6 @@
 
 from services.amharic_bible import get_amharic_chapter
+from services.bible_reference import TESTAMENTS, parse_reference
 import xml.etree.ElementTree as ET
 import logging
 import os
@@ -15,6 +16,8 @@ from telegram import (
     Update,
 )
 from telegram.ext import (
+import utils.transport
+import utils.session
     Application,
     CallbackQueryHandler,
     CommandHandler,
@@ -48,84 +51,6 @@ LANGUAGE_MENU = [
     ["⬅️ Main Menu"],
 ]
 
-
-# Bible books and their chapter counts
-OLD_TESTAMENT = {
-    "Genesis": 50,
-    "Exodus": 40,
-    "Leviticus": 27,
-    "Numbers": 36,
-    "Deuteronomy": 34,
-    "Joshua": 24,
-    "Judges": 21,
-    "Ruth": 4,
-    "1 Samuel": 31,
-    "2 Samuel": 24,
-    "1 Kings": 22,
-    "2 Kings": 25,
-    "1 Chronicles": 29,
-    "2 Chronicles": 36,
-    "Ezra": 10,
-    "Nehemiah": 13,
-    "Esther": 10,
-    "Job": 42,
-    "Psalms": 150,
-    "Proverbs": 31,
-    "Ecclesiastes": 12,
-    "Song of Solomon": 8,
-    "Isaiah": 66,
-    "Jeremiah": 52,
-    "Lamentations": 5,
-    "Ezekiel": 48,
-    "Daniel": 12,
-    "Hosea": 14,
-    "Joel": 3,
-    "Amos": 9,
-    "Obadiah": 1,
-    "Jonah": 4,
-    "Micah": 7,
-    "Nahum": 3,
-    "Habakkuk": 3,
-    "Zephaniah": 3,
-    "Haggai": 2,
-    "Zechariah": 14,
-    "Malachi": 4,
-}
-
-NEW_TESTAMENT = {
-    "Matthew": 28,
-    "Mark": 16,
-    "Luke": 24,
-    "John": 21,
-    "Acts": 28,
-    "Romans": 16,
-    "1 Corinthians": 16,
-    "2 Corinthians": 13,
-    "Galatians": 6,
-    "Ephesians": 6,
-    "Philippians": 4,
-    "Colossians": 4,
-    "1 Thessalonians": 5,
-    "2 Thessalonians": 3,
-    "1 Timothy": 6,
-    "2 Timothy": 4,
-    "Titus": 3,
-    "Philemon": 1,
-    "Hebrews": 13,
-    "James": 5,
-    "1 Peter": 5,
-    "2 Peter": 3,
-    "1 John": 5,
-    "2 John": 1,
-    "3 John": 1,
-    "Jude": 1,
-    "Revelation": 22,
-}
-
-TESTAMENTS = {
-    "old": OLD_TESTAMENT,
-    "new": NEW_TESTAMENT,
-}
 
 BOOKS_PER_PAGE = 12
 CHAPTERS_PER_PAGE = 20
@@ -174,6 +99,12 @@ def amharic_testament_keyboard() -> InlineKeyboardMarkup:
                 "✝️ አዲስ ኪዳን",
                 callback_data="am:nt",
             ),
+        ],
+        [
+            InlineKeyboardButton(
+                "✍️ ጥቅስ አስገባ",
+                callback_data="am:manual",
+            )
         ],
     ])
 
@@ -427,6 +358,7 @@ async def start(
     context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
     context.user_data.pop("awaiting_reference", None)
+    context.user_data.pop("reference_mode", None)
 
     await update.message.reply_text(
         "Welcome to Bible Companion! 📖\n\n"
@@ -442,6 +374,7 @@ async def show_bible_menu(
     context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
     context.user_data.pop("awaiting_reference", None)
+    context.user_data.pop("reference_mode", None)
 
     await update.message.reply_text(
         "📖 Welcome to the Holy Bible!\n\n"
@@ -538,18 +471,25 @@ async def read_amharic_chapter(
     testament: str,
     book_index: int,
     chapter_number: int,
+    reference: str | None = None,
+    verse_start: int | None = None,
+    verse_end: int | None = None,
 ) -> None:
-    book = list(TESTAMENTS[testament].keys())[book_index]
+    book = list(TESTAMENTS[testament])[book_index]
 
     try:
         verses = get_amharic_chapter(
             testament,
             book_index,
             chapter_number,
+            verse_start,
+            verse_end,
         )
 
+        title = reference or f"{book} {chapter_number}"
+
         await message.reply_text(
-            f"📖 {book} {chapter_number}\n"
+            f"📖 {title}\n"
             "መጽሐፍ ቅዱስ — አማርኛ"
         )
 
@@ -586,6 +526,35 @@ async def read_amharic_chapter(
             "የመጽሐፍ ቅዱስ ምዕራፉን ማግኘት አልተቻለም። "
             "እባክዎ እንደገና ይሞክሩ።"
         )
+
+
+async def read_amharic_reference(
+    message: Message,
+    text: str,
+) -> None:
+    parsed = parse_reference(text)
+
+    if parsed is None:
+        await message.reply_text(
+            "ጥቅሱን ማወቅ አልተቻለም።\n\n"
+            "ምሳሌዎች፡\n"
+            "ዮሐንስ 3:16\n"
+            "John 3:16\n"
+            "ዘፍጥረት 1\n"
+            "Genesis 1\n"
+            "1 ጴጥሮስ 1:3-5"
+        )
+        return
+
+    await read_amharic_chapter(
+        message,
+        parsed.testament,
+        parsed.book_index,
+        parsed.chapter,
+        reference=text.strip(),
+        verse_start=parsed.verse_start,
+        verse_end=parsed.verse_end,
+    )
 
 
 async def handle_callback(
@@ -678,6 +647,22 @@ async def handle_callback(
         )
         return
 
+    if data == "am:manual":
+        context.user_data["awaiting_reference"] = True
+        context.user_data["reference_mode"] = "amharic"
+
+        await query.message.reply_text(
+            "✍️ ጥቅስ አስገባ\n\n"
+            "You can type a reference in English or Amharic.\n\n"
+            "ምሳሌዎች / Examples:\n"
+            "ዮሐንስ 3:16\n"
+            "John 3:16\n"
+            "ዘፍጥረት 1\n"
+            "Genesis 1\n"
+            "1 ጴጥሮስ 1:3-5"
+        )
+        return
+
     if data == "am:back":
         await query.edit_message_text(
             "🇪🇹 የአማርኛ መጽሐፍ ቅዱስ\n\n"
@@ -752,6 +737,7 @@ async def handle_callback(
         chapter = int(chapter_text)
 
         context.user_data["awaiting_reference"] = True
+        context.user_data["reference_mode"] = "english"
 
         await read_kjv(
             query.message,
@@ -761,6 +747,7 @@ async def handle_callback(
 
     if data == "manual":
         context.user_data["awaiting_reference"] = True
+        context.user_data["reference_mode"] = "english"
 
         await query.message.reply_text(
             "✍️ Enter any Bible reference manually.\n\n"
@@ -806,6 +793,7 @@ async def handle_menu(
 
     if message == "⬅️ Main Menu":
         context.user_data.pop("awaiting_reference", None)
+        context.user_data.pop("reference_mode", None)
 
         await update.message.reply_text(
             "Welcome back to the main menu!",
@@ -815,6 +803,7 @@ async def handle_menu(
 
     if message == "🇬🇧 English (KJV)":
         context.user_data["awaiting_reference"] = True
+        context.user_data["reference_mode"] = "english"
 
         await update.message.reply_text(
             "📖 English Bible — King James Version\n\n"
@@ -826,14 +815,17 @@ async def handle_menu(
         return
 
     if message == "🇪🇹 Amharic":
-        context.user_data.pop("awaiting_reference", None)
+        context.user_data["awaiting_reference"] = True
+        context.user_data["reference_mode"] = "amharic"
 
-    await update.message.reply_text(
-        "🇪🇹 የአማርኛ መጽሐፍ ቅዱስ\n\n"
-        "የትኛውን ኪዳን ማንበብ ይፈልጋሉ?",
-        reply_markup=amharic_testament_keyboard(),
-    )
-    return
+        await update.message.reply_text(
+            "🇪🇹 የአማርኛ መጽሐፍ ቅዱስ\n\n"
+            "የትኛውን ኪዳን ማንበብ ይፈልጋሉ?\n"
+            "You can also enter a reference manually "
+            "in English or Amharic.",
+            reply_markup=amharic_testament_keyboard(),
+        )
+        return
 
     if message == "🔎 Bible Search":
         await update.message.reply_text(
@@ -869,9 +861,11 @@ async def handle_menu(
         await help_command(update, context)
         return
 
-    # Preserve the existing manual reference lookup.
     if context.user_data.get("awaiting_reference"):
-        await read_kjv(update.message, message)
+        if context.user_data.get("reference_mode") == "amharic":
+            await read_amharic_reference(update.message, message)
+        else:
+            await read_kjv(update.message, message)
         return
 
     await update.message.reply_text(
