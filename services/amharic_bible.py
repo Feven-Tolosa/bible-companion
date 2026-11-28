@@ -40,6 +40,8 @@ def get_amharic_chapter(
     testament: str,
     book_index: int,
     chapter_number: int,
+    verse_start: int | None = None,
+    verse_end: int | None = None,
 ) -> list[tuple[int, str]]:
     testament_names = {
         "old": "Old",
@@ -83,7 +85,15 @@ def get_amharic_chapter(
         if number is None or text is None:
             continue
 
-        verses.append((int(number), text.strip()))
+        verse_number = int(number)
+
+        if verse_start is not None and verse_number < verse_start:
+            continue
+
+        if verse_end is not None and verse_number > verse_end:
+            continue
+
+        verses.append((verse_number, text.strip()))
 
     if not verses:
         raise ValueError("This chapter has no available verses.")
