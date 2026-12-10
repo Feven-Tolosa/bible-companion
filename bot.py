@@ -4,6 +4,7 @@ from services.bible_reference import TESTAMENTS, parse_reference
 import xml.etree.ElementTree as ET
 import logging
 import os
+from datetime import date
 from urllib.parse import quote
 
 import httpx
@@ -42,6 +43,40 @@ MENU = [
     ["📚 Study Guides", "🏛️ Christian History"],
     ["✨ Daily Verse", "🔖 My Bookmarks"],
     ["ℹ️ Help"],
+]
+
+DAILY_VERSES = [
+    "John 3:16",
+    "Psalm 23:1-4",
+    "Philippians 4:13",
+    "Romans 8:28",
+    "Proverbs 3:5-6",
+    "Isaiah 41:10",
+    "Matthew 11:28",
+    "Joshua 1:9",
+    "Psalm 46:1",
+    "Jeremiah 29:11",
+    "Romans 12:2",
+    "1 Corinthians 13:4-7",
+    "Hebrews 11:1",
+    "Matthew 6:33",
+    "Psalm 119:105",
+    "James 1:5",
+    "Galatians 5:22-23",
+    "2 Timothy 1:7",
+    "Psalm 27:1",
+    "John 14:6",
+    "Romans 5:8",
+    "Ephesians 2:8-9",
+    "Micah 6:8",
+    "Lamentations 3:22-23",
+    "1 Peter 5:7",
+    "Isaiah 40:31",
+    "Matthew 5:16",
+    "Colossians 3:23",
+    "Psalm 121:1-2",
+    "Revelation 21:4",
+    "John 1:1",
 ]
 
 LANGUAGE_MENU = [
@@ -379,6 +414,17 @@ async def show_bible_menu(
         "Choose your preferred language:",
         reply_markup=language_keyboard(),
     )
+
+
+async def show_daily_verse(message: Message) -> None:
+    reference = DAILY_VERSES[
+        (date.today().toordinal() % len(DAILY_VERSES))
+    ]
+    await message.reply_text(
+        f"✨ Daily Verse ({date.today().isoformat()})\n"
+        f"{reference}"
+    )
+    await read_kjv(message, reference)
 
 
 async def read_kjv(
@@ -783,6 +829,9 @@ async def handle_menu(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
+    if update.message is None or update.message.text is None:
+        return
+
     message = update.message.text.strip()
 
     if message == "📖 Holy Bible":
@@ -844,9 +893,7 @@ async def handle_menu(
         return
 
     if message == "✨ Daily Verse":
-        await update.message.reply_text(
-            "Daily Bible verses are coming soon."
-        )
+        await show_daily_verse(update.message)
         return
 
     if message == "🔖 My Bookmarks":
