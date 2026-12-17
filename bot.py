@@ -1,4 +1,4 @@
-
+from keyboards.daily_verse import daily_verse_keyboard
 from services.amharic_bible import get_amharic_chapter
 from services.bible_reference import (
     TESTAMENTS,
@@ -390,21 +390,6 @@ def get_amharic_chapters_keyboard(
 
     return InlineKeyboardMarkup(keyboard)
 
-def daily_verse_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton(
-                "🇬🇧 English (KJV)",
-                callback_data="daily:english",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "🇪🇹 Amharic",
-                callback_data="daily:amharic",
-            ),
-        ],
-    ])
 
 async def start(
     update: Update,
