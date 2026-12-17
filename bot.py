@@ -1,6 +1,10 @@
 
 from services.amharic_bible import get_amharic_chapter
-from services.bible_reference import TESTAMENTS, parse_reference
+from services.bible_reference import (
+    TESTAMENTS,
+    AMHARIC_BOOK_NAMES,
+    parse_reference,
+)
 import xml.etree.ElementTree as ET
 import logging
 import os
@@ -386,6 +390,22 @@ def get_amharic_chapters_keyboard(
 
     return InlineKeyboardMarkup(keyboard)
 
+def daily_verse_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "🇬🇧 English (KJV)",
+                callback_data="daily:english",
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                "🇪🇹 Amharic",
+                callback_data="daily:amharic",
+            ),
+        ],
+    ])
+
 async def start(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -417,14 +437,11 @@ async def show_bible_menu(
 
 
 async def show_daily_verse(message: Message) -> None:
-    reference = DAILY_VERSES[
-        (date.today().toordinal() % len(DAILY_VERSES))
-    ]
     await message.reply_text(
-        f"✨ Daily Verse ({date.today().isoformat()})\n"
-        f"{reference}"
+        "✨ Daily Verse\n\n"
+        "Choose your preferred Bible language:",
+        reply_markup=daily_verse_keyboard(),
     )
-    await read_kjv(message, reference)
 
 
 async def read_kjv(
@@ -613,7 +630,15 @@ async def handle_callback(
     await query.answer()
 
     data = query.data
+     # DAILY VERSE LANGUAGE SELECTION
 
+    if data == "daily:english":
+        await send_daily_verse(query.message, "english")
+        return
+
+    if data == "daily:amharic":
+        await send_daily_verse(query.message, "amharic")
+        return
 
     # AMHARIC BIBLE NAVIGATION
 
@@ -895,7 +920,6 @@ async def handle_menu(
     if message == "✨ Daily Verse":
         await show_daily_verse(update.message)
         return
-
     if message == "🔖 My Bookmarks":
         await update.message.reply_text(
             "Your saved verses will appear here."
@@ -917,6 +941,69 @@ async def handle_menu(
         "Please choose an option from the menu.",
         reply_markup=main_keyboard(),
     )
+
+
+async def send_daily_verse(
+    message: Message,
+    language: str,
+) -> None:
+    reference = DAILY_VERSES[
+        date.today().toordinal() % len(DAILY_VERSES)
+    ]
+
+    today = date.today().isoformat()
+
+    if language == "english":
+        await message.reply_text(
+            f"✨ Daily Verse ({today})\n"
+            f"📖 {reference}\n"
+            "King James Version (KJV)"
+        )
+
+        await read_kjv(message, reference)
+        return
+
+    if language == "amharic":
+        parsed = parse_reference(reference)
+
+        if parsed is None:
+            await message.reply_text(
+                "የዛሬን ጥቅስ ማግኘት አልተቻለም።"
+            )
+            return
+
+        book_index = parsed.book_index
+
+        if parsed.testament == "new":
+            book_index += 39
+
+        amharic_reference = (
+            f"{AMHARIC_BOOK_NAMES[book_index]} "
+            f"{parsed.chapter}"
+        )
+
+        if parsed.verse_start is not None:
+            amharic_reference += f":{parsed.verse_start}"
+
+            if parsed.verse_end != parsed.verse_start:
+                amharic_reference += f"-{parsed.verse_end}"
+
+        await message.reply_text(
+            f"✨ የዕለቱ ጥቅስ ({today})\n"
+            f"📖 {amharic_reference}\n"
+            "የአማርኛ መጽሐፍ ቅዱስ"
+        )
+
+        await read_amharic_chapter(
+            message,
+            parsed.testament,
+            parsed.book_index,
+            parsed.chapter,
+            reference=amharic_reference,
+            verse_start=parsed.verse_start,
+            verse_end=parsed.verse_end,
+        )
+        return
 
 
 def main() -> None:
