@@ -2,8 +2,11 @@ from keyboards.daily_verse import daily_verse_keyboard
 from services.amharic_bible import get_amharic_chapter
 from services.bible_reference import (
     TESTAMENTS,
-    AMHARIC_BOOK_NAMES,
     parse_reference,
+)
+from services.daily_verse import (
+    get_daily_verse,
+    get_amharic_daily_reference,
 )
 import xml.etree.ElementTree as ET
 import logging
@@ -49,39 +52,6 @@ MENU = [
     ["ℹ️ Help"],
 ]
 
-DAILY_VERSES = [
-    "John 3:16",
-    "Psalm 23:1-4",
-    "Philippians 4:13",
-    "Romans 8:28",
-    "Proverbs 3:5-6",
-    "Isaiah 41:10",
-    "Matthew 11:28",
-    "Joshua 1:9",
-    "Psalm 46:1",
-    "Jeremiah 29:11",
-    "Romans 12:2",
-    "1 Corinthians 13:4-7",
-    "Hebrews 11:1",
-    "Matthew 6:33",
-    "Psalm 119:105",
-    "James 1:5",
-    "Galatians 5:22-23",
-    "2 Timothy 1:7",
-    "Psalm 27:1",
-    "John 14:6",
-    "Romans 5:8",
-    "Ephesians 2:8-9",
-    "Micah 6:8",
-    "Lamentations 3:22-23",
-    "1 Peter 5:7",
-    "Isaiah 40:31",
-    "Matthew 5:16",
-    "Colossians 3:23",
-    "Psalm 121:1-2",
-    "Revelation 21:4",
-    "John 1:1",
-]
 
 LANGUAGE_MENU = [
     ["🇬🇧 English (KJV)", "🇪🇹 Amharic"],
@@ -932,10 +902,7 @@ async def send_daily_verse(
     message: Message,
     language: str,
 ) -> None:
-    reference = DAILY_VERSES[
-        date.today().toordinal() % len(DAILY_VERSES)
-    ]
-
+    reference = get_daily_verse()
     today = date.today().isoformat()
 
     if language == "english":
@@ -949,29 +916,15 @@ async def send_daily_verse(
         return
 
     if language == "amharic":
-        parsed = parse_reference(reference)
+        result = get_amharic_daily_reference(reference)
 
-        if parsed is None:
+        if result is None:
             await message.reply_text(
                 "የዛሬን ጥቅስ ማግኘት አልተቻለም።"
             )
             return
 
-        book_index = parsed.book_index
-
-        if parsed.testament == "new":
-            book_index += 39
-
-        amharic_reference = (
-            f"{AMHARIC_BOOK_NAMES[book_index]} "
-            f"{parsed.chapter}"
-        )
-
-        if parsed.verse_start is not None:
-            amharic_reference += f":{parsed.verse_start}"
-
-            if parsed.verse_end != parsed.verse_start:
-                amharic_reference += f"-{parsed.verse_end}"
+        amharic_reference, parsed = result
 
         await message.reply_text(
             f"✨ የዕለቱ ጥቅስ ({today})\n"
@@ -988,8 +941,6 @@ async def send_daily_verse(
             verse_start=parsed.verse_start,
             verse_end=parsed.verse_end,
         )
-        return
-
 
 def main() -> None:
     if not BOT_TOKEN:
