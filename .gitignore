@@ -3,4 +3,5 @@ __pycache__/
 *.pyc
 config.bat
 node_modules
-.env
+data/user_preferences.json
+data/reading_progress.json
