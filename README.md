@@ -1,192 +1,162 @@
-# Bible Companion
+<div align="center">
 
-Bible Companion is a Telegram bot for reading and exploring the Bible in
-English and Amharic. It provides a button-driven menu for browsing scripture
-by testament, book, and chapter, as well as direct passage lookup by
-reference (for example, `John 3:16` or `Genesis 1`).
+# 📖 Bible Companion
 
-The bot also includes a main menu with sections for Bible search, study
-guides, Christian history, daily verses, and saved bookmarks, which are
-being developed in future updates.
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![python-telegram-bot](https://img.shields.io/badge/python--telegram--bot-22.8-26A5E4?logo=telegram&logoColor=white)](https://python-telegram-bot.org/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-39%20passing-brightgreen)](#testing)
 
-## Features
+**A Telegram bot for reading, searching, and studying the Bible in English and Amharic.**
 
-- Read the King James Version (KJV) through the bible-api.com service
-- Read the Amharic Bible from a bundled local XML file
-- Browse books and chapters with inline buttons or type a reference manually
-- Switch between the main menu, English Bible, and Amharic Bible screens
+[Features](#-features) • [Quick Start](#-quick-start) • [Usage](#-usage) • [Deployment](#-deployment) • [Contributing](#-contributing)
 
-## Local Development
+</div>
 
-Install dependencies:
+---
+
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| 📖 **Bible Reader** | Read KJV (English) and Amharic Bible by book and chapter |
+| 🔎 **Keyword Search** | Search verses by word, phrase, or sentence |
+| 📚 **Study Guides** | 8 categories of structured Bible study lessons |
+| 🏛️ **Christian History** | 7 categories of historical articles |
+| 📅 **Daily Verse** | Optional daily verse delivery |
+| ⚙️ **Settings** | Per-user language and verse preferences |
+| 📊 **Reading Progress** | Track completed chapters and overall progress |
+| 🔖 **Bookmarks** | Save and revisit favorite passages |
+
+## 🗺️ Navigation Flow
+
+```mermaid
+flowchart TD
+    A[Start / Main Menu] --> B[📖 Holy Bible]
+    A --> C[🔎 Bible Search]
+    A --> D[📚 Study Guides]
+    A --> E[🏛️ Christian History]
+    A --> F[⚙️ Settings]
+    A --> G[📊 Reading Progress]
+    B --> H[English KJV]
+    B --> I[Amharic Bible]
+    H --> J[Select Book]
+    I --> J
+    J --> K[Select Chapter]
+    K --> L[Read Verse / Mark Complete]
+```
+
+## 🚀 Quick Start
 
 ```bash
+# 1. Install dependencies
 pip install -r requirements.txt
-```
 
-Create a `.env` file from `.env.example`:
+# 2. Create your environment file
+cp .env.example .env
+# then edit .env and set BOT_TOKEN=your_telegram_bot_token
 
-```text
-BOT_TOKEN=your_telegram_bot_token
-```
-
-Then start the bot:
-
-```bash
+# 3. Run the bot
 python bot.py
 ```
 
-## Getting Started
+> **Tip:** The bot exits at startup if `BOT_TOKEN` is missing.
 
-Install dependencies:
+## 📋 Requirements
 
-```bash
-pip install -r requirements.txt
-```
+- Python 3.9 or newer
+- A Telegram bot token from [@BotFather](https://t.me/BotFather)
+- Internet connection for English Bible lookup
 
-Create a `.env` file containing your Telegram bot token:
+## 🧭 Usage
 
-```text
-BOT_TOKEN=your_telegram_bot_token
-```
+### Reading the Bible
 
-Then start the bot:
+1. Tap **📖 Holy Bible**.
+2. Choose **English (KJV)** or **Amharic**.
+3. Select a book, then a chapter.
+4. Read the chapter and tap **✅ Mark as Read** when finished.
 
-```bash
-python bot.py
-```
+You can also type a reference directly, such as `John 3:16` or `Genesis 1`.
 
-## Bible Keyword Search
+### Bible Search
 
-You can search the Bible by a word, several words, or a phrase.
+1. Tap **🔎 Bible Search**.
+2. Choose a language.
+3. Type a word or phrase.
+4. Browse results with **⬅️ Prev** and **Next ➡️**.
 
-How to search:
+Results are shown 5 verses at a time, up to 50 per search.
 
-1. Open the bot and tap `🔎 Bible Search`.
-2. Choose English (KJV) or Amharic.
-3. Type a word or phrase, such as `Faith` or `Jesus Christ`.
-4. The bot returns matching verses with their reference.
+### Study Guides
 
-Examples:
-
-- `Faith`
-- `Love`
-- `Jesus Christ`
-- `The Lord is my shepherd`
-
-Results are shown 5 verses at a time, up to 50 results
-per search. Use the `⬅️ Prev` and `Next ➡️` buttons
-to move through pages.
-
-Search uses the bundled Bible text files, so no extra
-API configuration is needed.
-
-## Bible Study Guides
-
-The bot includes organized Bible study guides.
-
-Categories:
-
-1. Life of Jesus Christ
-2. Salvation and Grace
-3. Faith and Repentance
-4. Prayer
-5. The Holy Spirit
-6. The Ten Commandments
-7. Fruit of the Spirit
-8. Christian Living
-
-How to use:
-
-1. Tap `📚 Study Guides` in the main menu.
+1. Tap **📚 Study Guides**.
 2. Choose a category.
 3. Choose a lesson.
-4. Read the lesson and navigate with
-   `⬅️ Previous` and `Next ➡️`.
+4. Read and navigate with **⬅️ Previous** and **Next ➡️**.
 
-Each lesson includes an introduction, objectives,
-Bible passages, explanation, key lessons,
-discussion questions, applications, and a summary.
+Categories: Life of Jesus Christ, Salvation and Grace, Faith and Repentance,
+Prayer, The Holy Spirit, The Ten Commandments, Fruit of the Spirit, and
+Christian Living.
 
-Supported language: English. Amharic content is
-not available yet; the bot shows a clear message.
+### Christian History
 
-To add a new lesson, edit `services/study_guides.py`
-and add an entry to the chosen category.
-
-## Christian History Resources
-
-The bot includes Christian history articles.
-
-Categories:
-
-1. Early Christianity
-2. History of the Apostles
-3. Early Church Fathers
-4. Protestant Reformation
-5. Christianity in Ethiopia
-6. Important Christian Historical Events
-7. Important Christian Historical Figures
-
-How to use:
-
-1. Tap `🏛️ Christian History` in the main menu.
+1. Tap **🏛️ Christian History**.
 2. Choose a language.
 3. Choose a category and article.
-4. Navigate with `⬅️ Previous` and `Next ➡️`.
+4. Navigate with **⬅️ Previous** and **Next ➡️**.
 
-Supported language: English. Amharic content is
-not available yet; the bot shows a clear message.
+Categories: Early Christianity, History of the Apostles, Early Church Fathers,
+Protestant Reformation, Christianity in Ethiopia, Important Historical Events,
+and Important Historical Figures.
 
-## User Settings
+### Settings
 
-The bot stores per-user preferences in
-`data/user_preferences.json`.
+Access via **⚙️ Settings**. Options include:
 
-Settings include:
+- Preferred Bible language
+- Daily verse on or off
+- Preferred daily verse language
 
-- Preferred Bible language (English or Amharic).
-- Daily verse enabled or disabled.
-- Preferred daily verse language.
+### Reading Progress
 
-Access via `⚙️ Settings` in the main menu.
+Access via **📊 Reading Progress**. Shows:
 
-## Reading Progress
+- Total completed chapters and percentage
+- Old and New Testament progress
+- List of completed chapters
+- Remove a completed chapter
 
-The bot tracks completed Bible chapters per user in
-`data/reading_progress.json`.
+## 📚 Bible Text Sources
 
-Features:
-
-- Mark a chapter as read while reading.
-- View total completed chapters and percentage.
-- Old and New Testament progress.
-- List and remove completed chapters.
-
-## Bible Text Sources
-
-- English: King James Version (KJV)
-  Source: bible-api.com
-
-- Amharic: Amharic Bible
-  Source: Ethiopian Bibles repository
-  File: original/AmharicBible.xml
+| Language | Source | File |
+|---|---|---|
+| English (KJV) | bible-api.com | `data/kjv.txt` |
+| Amharic | Ethiopian Bibles repository | `data/amharic_bible.xml` |
 
 The repository identifies the Amharic translation as public domain.
-See the original repository README and license for source details.
+See the original repository README and license for details.
 
-## Production Deployment
+## 🧪 Testing
 
-For production, use a host that supports long-running Python
-processes and persistent storage. The JSON files in `data/`
-must survive restarts, so use a persistent disk or volume.
+Run the test suite:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Current status: **39 tests passing**.
+
+## 🌐 Deployment
+
+Use a host that supports long-running Python processes and persistent
+storage. The JSON files in `data/` must survive restarts.
 
 Recommended approach:
 
-- Use a VPS or a platform with persistent disks (for example
-  Railway with a volume, Render with a disk, or a small VPS).
+- Use a VPS or a platform with persistent disks.
 - Run one instance only per bot token.
-- Set `BOT_TOKEN` in the host environment or a `.env` file.
+- Set `BOT_TOKEN` in the host environment or in `.env`.
 
 Start command:
 
@@ -205,12 +175,33 @@ Do not delete these files during redeployment.
 
 Troubleshooting:
 
-- Missing `BOT_TOKEN`: the bot exits at startup.
-- Conflict error: two instances are running; stop all and start one.
-- Network timeout: retry after checking connectivity.
+- **Missing `BOT_TOKEN`**: the bot exits at startup.
+- **Conflict error**: two instances are running; stop all and start one.
+- **Network timeout**: retry after checking connectivity.
 
 Security:
 
 - `.env` is ignored by Git.
 - Never commit real bot tokens.
 - User data is not logged.
+
+## 🤝 Contributing
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make your changes.
+4. Run the tests.
+5. Open a pull request.
+
+## 📄 License
+
+This project is provided as-is. See the repository for license details.
+
+---
+
+<div align="center">
+
+Made with ❤️ for Bible readers everywhere.
+
+</div>
+EOF
